@@ -13,3 +13,7 @@ let polish: Bundle = {
 @Test func quitIsPolish() {
     #expect(polish.localizedString(forKey: "Quit LastByte", value: nil, table: nil) == "Zakończ LastByte")
 }
+
+@Test func checkForUpdatesIsPolish() {
+    #expect(polish.localizedString(forKey: "Check for Updates…", value: nil, table: nil) == "Sprawdź aktualizacje…")
+}
