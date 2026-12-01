@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Quit LastByte" : {
+      "localizations" : {
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zakończ LastByte"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

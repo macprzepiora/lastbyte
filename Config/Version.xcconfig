@@ -1,0 +1,4 @@
+// Bumped by hand for each release. Sparkle compares CURRENT_PROJECT_VERSION,
+// so it is an integer that goes up by 1 every release.
+MARKETING_VERSION = 0.0.1
+CURRENT_PROJECT_VERSION = 1
