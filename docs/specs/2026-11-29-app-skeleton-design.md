@@ -1,6 +1,6 @@
 # App skeleton design
 
-2026-11-29. Status: draft, waiting for approval.
+2026-11-29. Status: approved 2026-12-01, with the bundle ID `app.lastbyte.LastByte` and the proposed README wording.
 
 ## Intent
 
