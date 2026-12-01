@@ -7,13 +7,13 @@ LastByte is a Mac menu bar app for iCloud Drive. It shows how long iCloud Drive 
 - Free and open source, under the MIT licence.
 - For macOS 15 and later.
 - Observe only: LastByte reads transfer state. It never starts or stops a transfer, and reading a cloud-only file never downloads it.
-- No account and no analytics. The app never phones home.
+- No account and no analytics. The only thing LastByte asks the internet is whether a new version is out, and only after you allow it.
 
 Website: https://lastbyte.app/en/ (Polish: https://lastbyte.app/)
 
 ## Status
 
-There's no code here yet. The first release, v0.1, is planned for early 2027 and covers both uploads and downloads.
+The code is a skeleton so far: a menu bar app that can update itself, with no features yet. The first release, v0.1, is planned for early 2027 and covers both uploads and downloads.
 
 To hear when it's out, watch this repo for releases (Watch → Custom → Releases), or leave your email at https://lastbyte.app/en/notify/.
 
