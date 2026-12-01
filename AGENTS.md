@@ -4,11 +4,11 @@ A free, open-source (MIT) macOS menu bar app that shows how long iCloud Drive st
 
 ## Public repo
 
-Everything committed here is public. Commit no secrets, home paths, Apple ID, email addresses (except `hello@lastbyte.app`) or AI attribution lines, and never name or link the private website repo or its files. Refer to it as "the website's repo", and to site pages as `https://lastbyte.app/...`. The release secrets (EdDSA key, notary credentials) live only in the login Keychain.
+Everything committed here is public. Commit no secrets, home paths, Apple ID, email addresses (except `hello@lastbyte.app`) or AI attribution lines, and never name or link the website's repo itself or its URL; refer to it as "the website's repo", and to site pages as `https://lastbyte.app/...`. Paths inside the website checkout (for example `site/appcast.xml`) may be named where a script or doc needs them. The release secrets (EdDSA key, notary credentials) live only in the login Keychain.
 
 ## Commands
 
-- Test: `xcodebuild test -scheme LastByte -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData`
+- Test: `xcodebuild test -scheme LastByte -destination 'platform=macOS' -derivedDataPath build/DerivedData`
 - Release-library tests: `scripts/tests/release-lib.test.sh`
 - Local release build (ad hoc signed, nothing notarized or staged): `scripts/release.sh --local`
 - Real release: `LASTBYTE_SITE_REPO=<path to a checkout of the website's repo> scripts/release.sh`. It never pushes the website's repo; the human decides when the site deploys.

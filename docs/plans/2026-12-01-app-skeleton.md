@@ -1,7 +1,5 @@
 # App Skeleton Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Build a LastByte menu bar app that updates itself through Sparkle, plus a release script that can only publish notarized builds. Then move the app's docs into this repo.
 
 **Architecture:** A committed Xcode project with an app target and a hosted unit-test target. Build settings live in xcconfig files. Sparkle comes in through Swift Package Manager and is wrapped for SwiftUI. `scripts/release.sh` orchestrates the release and gets its testable logic from `scripts/release-lib.sh`. The appcast lives in the website's repo, which the script edits but never pushes.
