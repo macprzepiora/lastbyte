@@ -9,3 +9,5 @@ CODE_SIGN_ENTITLEMENTS = LastByte/LastByte.entitlements
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY[config=Debug] = -
 CODE_SIGN_IDENTITY[config=Release] = Developer ID Application
+DEBUG_INFORMATION_FORMAT[config=Release] = dwarf-with-dsym
+COPY_PHASE_STRIP = NO
