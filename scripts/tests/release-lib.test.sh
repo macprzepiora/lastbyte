@@ -44,7 +44,7 @@ assert_ok() { # label command...
   if [ "$rc" -eq 0 ]; then ok "$label"; else bad "$label" "failed: $err"; fi
 }
 
-new_case() { # makes $WORK: a clean git repo on main, notes, and a site repo
+new_case() { # makes $WORK: a clean git repo on main pushed to a bare origin, notes, and a git site repo
   WORK="$(mktemp -d "$TMPROOT/case.XXXXXX")"
   mkdir -p "$WORK/app" "$WORK/site-repo/site" "$WORK/app/release-notes"
   touch "$WORK/site-repo/site/index.html"
@@ -55,6 +55,17 @@ new_case() { # makes $WORK: a clean git repo on main, notes, and a site repo
   (
     cd "$WORK/app"
     git init -q -b main
+    git config user.name Test
+    git config user.email test@example.invalid
+    git add -A
+    git commit -q -m init
+    git init -q --bare "$WORK/origin.git"
+    git remote add origin "$WORK/origin.git"
+    git push -q origin main
+  )
+  (
+    cd "$WORK/site-repo"
+    git init -q -b master
     git config user.name Test
     git config user.email test@example.invalid
     git add -A
@@ -115,6 +126,13 @@ items_of "$WORK/appcast.xml" | sed '1,/<\/item>/d' > "$WORK/after.txt"
 items_of "$FIXTURE" > "$WORK/before.txt"
 if diff "$WORK/before.txt" "$WORK/after.txt" >/dev/null; then ok "insert: earlier items unchanged"; else bad "insert: earlier items unchanged"; fi
 
+# --- build_appcast_copy
+cp "$FIXTURE" "$WORK/orig.xml"
+build_appcast_copy "$WORK/orig.xml" "$ITEM" "$WORK/copy.xml"
+assert_eq "build_appcast_copy: copy has the new build" "8" "$(max_appcast_build "$WORK/copy.xml")"
+if cmp -s "$FIXTURE" "$WORK/orig.xml"; then ok "build_appcast_copy: original untouched"; else bad "build_appcast_copy: original untouched"; fi
+assert_fails "build_appcast_copy: corrupt result refused" "not well-formed" build_appcast_copy "$TMPROOT/corrupt.xml" "$ITEM" "$WORK/bad.xml"
+
 # --- appcast_item
 item_xml="$(cat "$ITEM")"
 case "$item_xml" in
@@ -151,8 +169,29 @@ new_case
 assert_fails "preflight_release: build equal to the highest" "must be greater" run_pf 0.0.3 7
 assert_fails "preflight_release: build below the highest" "must be greater" run_pf 0.0.3 5
 
-new_case; rm "$WORK/app/release-notes/0.0.3.pl.html"; (cd "$WORK/app" && git add -A && git commit -q -m "drop notes")
+new_case; rm "$WORK/app/release-notes/0.0.3.pl.html"; (cd "$WORK/app" && git add -A && git commit -q -m "drop notes" && git push -q origin main)
 assert_fails "preflight_release: missing notes" "missing release notes" run_pf
+
+new_case
+assert_ok "preflight_release: HEAD equal to origin/main passes" run_pf
+
+new_case; (cd "$WORK/app" && echo more >> file.txt && git commit -q -am ahead)
+assert_fails "preflight_release: HEAD ahead of origin/main" "push main first" run_pf
+
+new_case; (cd "$WORK/app" && git remote remove origin)
+assert_fails "preflight_release: no origin to compare with" "origin" run_pf
+
+new_case; STUB_GH_AUTH_EXIT=1 assert_fails "preflight_release: gh not signed in" "gh auth" run_pf
+
+new_case
+mkdir "$WORK/nogh"
+for t in sh cat dirname grep git; do ln -s "$(command -v $t)" "$WORK/nogh/$t"; done
+SAVED_PATH="$PATH"; PATH="$WORK/nogh"
+assert_fails "preflight_release: gh missing" "gh not found" run_pf
+PATH="$SAVED_PATH"
+
+new_case; echo '<!-- edit -->' >> "$WORK/site-repo/site/appcast.xml"
+assert_fails "preflight_release: modified appcast in the site checkout" "appcast.xml has uncommitted" run_pf
 
 new_case; rm -rf "$WORK/site-repo"; mkdir "$WORK/site-repo"
 assert_fails "preflight_release: empty site repo" "website checkout" run_pf
@@ -160,11 +199,31 @@ assert_fails "preflight_release: empty site repo" "website checkout" run_pf
 new_case; rm "$WORK/site-repo/site/index.html"
 assert_fails "preflight_release: site repo without site/index.html" "site/index.html" run_pf
 
-new_case; echo '<rss><channel><item>' > "$WORK/site-repo/site/appcast.xml"
+new_case; echo '<rss><channel><item>' > "$WORK/site-repo/site/appcast.xml"; (cd "$WORK/site-repo" && git commit -q -am corrupt)
 assert_fails "preflight_release: corrupt appcast stops" "not well-formed" run_pf 0.0.3 99
 
-new_case; rm "$WORK/site-repo/site/appcast.xml"
+new_case; (cd "$WORK/site-repo" && git rm -q site/appcast.xml && git commit -q -m drop)
 assert_ok "preflight_release: missing appcast counts as no builds" run_pf 0.0.3 1
+
+# --- preflight_signing_key
+mkplist() { # file key
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>SUPublicEDKey</key><string>%s</string></dict></plist>\n' "$2" > "$1"
+}
+mkkeys() { # file output exit
+  printf '#!/bin/sh\nprintf "%%s\\n" "%s"\nexit %s\n' "$2" "$3" > "$1"
+  chmod +x "$1"
+}
+new_case
+mkplist "$WORK/Info.plist" "KEYAAA="
+mkkeys "$WORK/keys-same" "KEYAAA=" 0
+mkkeys "$WORK/keys-other" "KEYBBB=" 0
+mkkeys "$WORK/keys-fail" "" 1
+assert_ok "preflight_signing_key: matching key passes" preflight_signing_key "$WORK/keys-same" "$WORK/Info.plist"
+assert_fails "preflight_signing_key: different key stops" "does not match" preflight_signing_key "$WORK/keys-other" "$WORK/Info.plist"
+assert_fails "preflight_signing_key: no key in the Keychain stops" "generate_keys -p" preflight_signing_key "$WORK/keys-fail" "$WORK/Info.plist"
+assert_fails "preflight_signing_key: missing tool stops" "generate_keys" preflight_signing_key "$WORK/nope" "$WORK/Info.plist"
+echo '<plist version="1.0"><dict/></plist>' > "$WORK/Empty.plist"
+assert_fails "preflight_signing_key: no SUPublicEDKey in Info.plist" "SUPublicEDKey" preflight_signing_key "$WORK/keys-same" "$WORK/Empty.plist"
 
 # --- preflight_local
 new_case

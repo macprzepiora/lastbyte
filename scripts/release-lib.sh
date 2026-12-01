@@ -66,13 +66,29 @@ preflight_release() {
     release_fail "must be on main (on $branch)"
     return 1
   fi
+  if ! git fetch -q origin main >/dev/null 2>&1; then
+    release_fail "cannot fetch origin/main (is there an origin remote?)"
+    return 1
+  fi
+  if [ "$(git rev-parse HEAD 2>/dev/null)" != "$(git rev-parse origin/main 2>/dev/null)" ]; then
+    release_fail "HEAD is not origin/main: push main first (the release tag must land on a pushed commit)"
+    return 1
+  fi
   if git rev-parse -q --verify "refs/tags/v$version" >/dev/null 2>&1; then
     release_fail "tag v$version already exists"
     return 1
   fi
+  if ! command -v gh >/dev/null 2>&1; then
+    release_fail "gh not found (install the GitHub CLI)"
+    return 1
+  fi
+  if ! gh auth status >/dev/null 2>&1; then
+    release_fail "gh auth status failed (run gh auth login)"
+    return 1
+  fi
   # A draft release is invisible to the API's public listing but `gh release
-  # view` finds it, so this also catches drafts. Any gh failure (including no
-  # network) reads as "no such release".
+  # view` finds it, so this also catches drafts. With gh signed in, a failure
+  # here is taken to mean "no such release".
   if gh release view "v$version" --repo "$RELEASE_GH_REPO" >/dev/null 2>&1; then
     release_fail "GitHub release v$version already exists (maybe a draft)"
     return 1
@@ -84,12 +100,43 @@ preflight_release() {
     release_fail "no website checkout at $site_repo (site/index.html is missing)"
     return 1
   fi
+  status=$(git -C "$site_repo" status --porcelain -- site/appcast.xml 2>/dev/null) || { release_fail "cannot read git status of $site_repo"; return 1; }
+  if [ -n "$status" ]; then
+    release_fail "site/appcast.xml has uncommitted changes in $site_repo (commit or discard them first)"
+    return 1
+  fi
   max=$(max_appcast_build "$site_repo/site/appcast.xml") || return 1
   if [ "$build" -le "$max" ]; then
     release_fail "build $build must be greater than the appcast's highest build $max"
     return 1
   fi
   preflight_local "$version" "$notes_dir"
+}
+
+# preflight_signing_key <generate_keys> <info_plist>
+# The EdDSA key in the Keychain must be the one the app was built to trust.
+# Only ever runs `generate_keys -p`, which prints the existing public key.
+preflight_signing_key() {
+  local tool="$1" plist="$2" built keychain
+  if [ ! -x "$tool" ]; then
+    release_fail "Sparkle's generate_keys not found at $tool"
+    return 1
+  fi
+  built=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$plist" 2>/dev/null) || built=""
+  if [ -z "$built" ]; then
+    release_fail "no SUPublicEDKey in $plist"
+    return 1
+  fi
+  keychain=$("$tool" -p 2>/dev/null) || keychain=""
+  if [ -z "$keychain" ]; then
+    release_fail "generate_keys -p printed no key (is the EdDSA key in the login Keychain?)"
+    return 1
+  fi
+  if [ "$keychain" != "$built" ]; then
+    release_fail "the Keychain's EdDSA public key does not match SUPublicEDKey in $plist; installed copies would reject updates"
+    return 1
+  fi
+  return 0
 }
 
 # release_mode [--local]  prints "release" or "local"
@@ -174,4 +221,20 @@ XML
     { print }
   ' "$appcast" > "$tmp" || { rm -f "$tmp"; release_fail "could not write $appcast"; return 1; }
   mv "$tmp" "$appcast"
+}
+
+# build_appcast_copy <appcast> <item_file> <out_file>
+# Writes the appcast with the new item into <out_file> and validates it,
+# leaving <appcast> itself untouched.
+build_appcast_copy() {
+  local appcast="$1" item_file="$2" out="$3"
+  rm -f "$out"
+  if [ -f "$appcast" ]; then
+    cp "$appcast" "$out" || { release_fail "could not copy $appcast"; return 1; }
+  fi
+  insert_appcast_item "$out" "$item_file" || return 1
+  if ! xmllint --noout "$out" 2>/dev/null; then
+    release_fail "the updated appcast is not well-formed XML"
+    return 1
+  fi
 }

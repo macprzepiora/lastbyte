@@ -1,3 +1,5 @@
 #!/bin/sh
-# Stub for `gh release view`. STUB_GH_EXIT is the exit status (0 = release exists).
+# Stub for gh. `gh auth status` exits STUB_GH_AUTH_EXIT (default 0); every other
+# call (`gh release view`) exits STUB_GH_EXIT (0 = release exists).
+if [ "$1" = "auth" ]; then exit "${STUB_GH_AUTH_EXIT:-0}"; fi
 exit "${STUB_GH_EXIT:-1}"
