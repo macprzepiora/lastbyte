@@ -21,6 +21,15 @@ max_appcast_build() {
     echo 0
     return 0
   fi
+  if ! command -v xmllint >/dev/null 2>&1; then
+    release_fail "xmllint not found, cannot read $appcast"
+    return 1
+  fi
+  if ! xmllint --noout "$appcast" 2>/dev/null; then
+    release_fail "$appcast is not well-formed XML"
+    return 1
+  fi
+  # Well-formed now, so a failing xpath only means "no versions" (empty channel).
   out=$(xmllint --xpath "//*[local-name()='version' and namespace-uri()='$RELEASE_SPARKLE_NS']" "$appcast" 2>/dev/null) || out=""
   for n in $(printf '%s' "$out" | grep -o '>[0-9][0-9]*<' | tr -d '<>'); do
     if [ "$n" -gt "$max" ]; then
@@ -75,7 +84,7 @@ preflight_release() {
     release_fail "no website checkout at $site_repo (site/index.html is missing)"
     return 1
   fi
-  max=$(max_appcast_build "$site_repo/site/appcast.xml")
+  max=$(max_appcast_build "$site_repo/site/appcast.xml") || return 1
   if [ "$build" -le "$max" ]; then
     release_fail "build $build must be greater than the appcast's highest build $max"
     return 1

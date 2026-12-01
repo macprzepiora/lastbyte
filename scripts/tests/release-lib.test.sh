@@ -77,6 +77,25 @@ new_case
 assert_eq "max_appcast_build: missing file is 0" "0" "$(max_appcast_build "$WORK/nope.xml")"
 assert_eq "max_appcast_build: fixture is 7" "7" "$(max_appcast_build "$FIXTURE")"
 
+echo '<rss><channel><item>' > "$TMPROOT/corrupt.xml"
+assert_fails "max_appcast_build: corrupt appcast fails" "not well-formed" max_appcast_build "$TMPROOT/corrupt.xml"
+new_case
+cat > "$WORK/empty.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>LastByte</title>
+  </channel>
+</rss>
+XML
+assert_eq "max_appcast_build: empty channel is 0" "0" "$(max_appcast_build "$WORK/empty.xml")"
+mkdir "$WORK/noxml"
+for t in sh cat dirname grep; do ln -s "$(command -v $t)" "$WORK/noxml/$t"; done
+SAVED_PATH="$PATH"
+PATH="$WORK/noxml"
+assert_fails "max_appcast_build: missing xmllint fails" "xmllint not found" max_appcast_build "$FIXTURE"
+PATH="$SAVED_PATH"
+
 # --- insert_appcast_item
 new_case
 ITEM="$WORK/item.xml"
@@ -140,6 +159,9 @@ assert_fails "preflight_release: empty site repo" "website checkout" run_pf
 
 new_case; rm "$WORK/site-repo/site/index.html"
 assert_fails "preflight_release: site repo without site/index.html" "site/index.html" run_pf
+
+new_case; echo '<rss><channel><item>' > "$WORK/site-repo/site/appcast.xml"
+assert_fails "preflight_release: corrupt appcast stops" "not well-formed" run_pf 0.0.3 99
 
 new_case; rm "$WORK/site-repo/site/appcast.xml"
 assert_ok "preflight_release: missing appcast counts as no builds" run_pf 0.0.3 1
