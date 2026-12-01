@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Tests for scripts/release-lib.sh. No network, no real Keychain, no real gh:
+# security, xcrun and gh are stubs on PATH, and every case runs in its own
+# mktemp directory with its own git repo.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+LIB="$HERE/../release-lib.sh"
+FIXTURE="$HERE/fixtures/appcast.xml"
+
+export PATH="$HERE/stubs:$PATH"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
+PASS=0
+FAIL=0
+WORK=""
+TMPROOT="$(mktemp -d)"
+trap 'rm -rf "$TMPROOT"' EXIT
+
+ok() { PASS=$((PASS + 1)); echo "ok   $1"; }
+bad() { FAIL=$((FAIL + 1)); echo "FAIL $1${2:+: $2}"; }
+
+assert_eq() { # label expected actual
+  if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "expected '$2', got '$3'"; fi
+}
+
+assert_fails() { # label stderr-pattern command...
+  local label="$1" pattern="$2" err rc=0
+  shift 2
+  err=$("$@" 2>&1 >/dev/null) || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    bad "$label" "expected failure, command succeeded"
+  elif ! printf '%s' "$err" | grep -q "release: .*$pattern"; then
+    bad "$label" "stderr '$err' lacks 'release: ...$pattern'"
+  else
+    ok "$label"
+  fi
+}
+
+assert_ok() { # label command...
+  local label="$1" err rc=0
+  shift
+  err=$("$@" 2>&1 >/dev/null) || rc=$?
+  if [ "$rc" -eq 0 ]; then ok "$label"; else bad "$label" "failed: $err"; fi
+}
+
+new_case() { # makes $WORK: a clean git repo on main, notes, and a site repo
+  WORK="$(mktemp -d "$TMPROOT/case.XXXXXX")"
+  mkdir -p "$WORK/app" "$WORK/site-repo/site" "$WORK/app/release-notes"
+  touch "$WORK/site-repo/site/index.html"
+  cp "$FIXTURE" "$WORK/site-repo/site/appcast.xml"
+  echo '<p>English</p>' > "$WORK/app/release-notes/0.0.3.en.html"
+  echo '<p>Polski</p>' > "$WORK/app/release-notes/0.0.3.pl.html"
+  echo x > "$WORK/app/file.txt"
+  (
+    cd "$WORK/app"
+    git init -q -b main
+    git config user.name Test
+    git config user.email test@example.invalid
+    git add -A
+    git commit -q -m init
+  )
+}
+
+items_of() { # print the lines of every <item> block, in order
+  awk '/<item>/ {on=1} on {print} /<\/item>/ {on=0}' "$1"
+}
+
+# shellcheck source=../release-lib.sh
+source "$LIB"
+
+# stub defaults: no release exists, no identity, notary fails
+export STUB_GH_EXIT=1 STUB_SECURITY_OUT="" STUB_XCRUN_EXIT=1
+
+# --- max_appcast_build
+new_case
+assert_eq "max_appcast_build: missing file is 0" "0" "$(max_appcast_build "$WORK/nope.xml")"
+assert_eq "max_appcast_build: fixture is 7" "7" "$(max_appcast_build "$FIXTURE")"
+
+# --- insert_appcast_item
+new_case
+ITEM="$WORK/item.xml"
+appcast_item 0.0.3 8 https://example.invalid/LastByte-0.0.3.zip 3000 c2lnMw== "$WORK/app/release-notes" > "$ITEM"
+new="$WORK/fresh/appcast.xml"
+insert_appcast_item "$new" "$ITEM"
+if xmllint --noout "$new" 2>/dev/null; then ok "insert: missing file gives a parseable feed"; else bad "insert: missing file gives a parseable feed"; fi
+assert_eq "insert: missing file has one item" "1" "$(grep -c '<item>' "$new")"
+assert_eq "insert: missing file highest build" "8" "$(max_appcast_build "$new")"
+
+cp "$FIXTURE" "$WORK/appcast.xml"
+insert_appcast_item "$WORK/appcast.xml" "$ITEM"
+if xmllint --noout "$WORK/appcast.xml" 2>/dev/null; then ok "insert: fixture stays parseable"; else bad "insert: fixture stays parseable"; fi
+first_build=$(xmllint --xpath "string((//item)[1]/*[local-name()='version'])" "$WORK/appcast.xml")
+assert_eq "insert: new item comes first" "8" "$first_build"
+items_of "$WORK/appcast.xml" | sed '1,/<\/item>/d' > "$WORK/after.txt"
+items_of "$FIXTURE" > "$WORK/before.txt"
+if diff "$WORK/before.txt" "$WORK/after.txt" >/dev/null; then ok "insert: earlier items unchanged"; else bad "insert: earlier items unchanged"; fi
+
+# --- appcast_item
+item_xml="$(cat "$ITEM")"
+case "$item_xml" in
+  *'xml:lang="pl"><![CDATA[<p>Polski</p>]]>'*'xml:lang="en"><![CDATA[<p>English</p>]]>'*) ok "appcast_item: pl and en descriptions in CDATA" ;;
+  *) bad "appcast_item: pl and en descriptions in CDATA" ;;
+esac
+case "$item_xml" in
+  *'<sparkle:minimumSystemVersion>15.0<'*'length="3000"'*'sparkle:edSignature="c2lnMw=="'*) ok "appcast_item: minimum system, length, signature" ;;
+  *) bad "appcast_item: minimum system, length, signature" ;;
+esac
+pub=$(printf '%s' "$item_xml" | sed -n 's/.*<pubDate>\(.*\)<\/pubDate>.*/\1/p')
+if printf '%s' "$pub" | grep -Eq '^[A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9:]{8} \+0000$'; then ok "appcast_item: pubDate is RFC 822"; else bad "appcast_item: pubDate is RFC 822" "$pub"; fi
+echo '<p>bad ]]> notes</p>' > "$WORK/app/release-notes/0.0.3.en.html"
+assert_fails "appcast_item: notes containing ]]> are refused" "CDATA" appcast_item 0.0.3 8 u 1 s "$WORK/app/release-notes"
+
+# --- preflight_release
+run_pf() { (cd "$WORK/app" && preflight_release "${1:-0.0.3}" "${2:-8}" "$WORK/app/release-notes" "${3:-$WORK/site-repo}"); }
+
+new_case
+assert_ok "preflight_release: clean main passes" run_pf
+
+new_case; echo dirty >> "$WORK/app/file.txt"
+assert_fails "preflight_release: dirty tree" "not clean" run_pf
+
+new_case; (cd "$WORK/app" && git checkout -q -b topic)
+assert_fails "preflight_release: branch other than main" "must be on main" run_pf
+
+new_case; (cd "$WORK/app" && git tag v0.0.3)
+assert_fails "preflight_release: existing tag" "tag v0.0.3" run_pf
+
+new_case; STUB_GH_EXIT=0 assert_fails "preflight_release: existing GitHub release" "GitHub release" run_pf
+
+new_case
+assert_fails "preflight_release: build equal to the highest" "must be greater" run_pf 0.0.3 7
+assert_fails "preflight_release: build below the highest" "must be greater" run_pf 0.0.3 5
+
+new_case; rm "$WORK/app/release-notes/0.0.3.pl.html"; (cd "$WORK/app" && git add -A && git commit -q -m "drop notes")
+assert_fails "preflight_release: missing notes" "missing release notes" run_pf
+
+new_case; rm -rf "$WORK/site-repo"; mkdir "$WORK/site-repo"
+assert_fails "preflight_release: empty site repo" "website checkout" run_pf
+
+new_case; rm "$WORK/site-repo/site/index.html"
+assert_fails "preflight_release: site repo without site/index.html" "site/index.html" run_pf
+
+new_case; rm "$WORK/site-repo/site/appcast.xml"
+assert_ok "preflight_release: missing appcast counts as no builds" run_pf 0.0.3 1
+
+# --- preflight_local
+new_case
+assert_ok "preflight_local: notes present" preflight_local 0.0.3 "$WORK/app/release-notes"
+assert_fails "preflight_local: notes missing" "missing release notes" preflight_local 0.0.9 "$WORK/app/release-notes"
+
+# --- release_mode
+ID='  1) ABCDEF "Developer ID Application: Test (TEAM123456)"'
+assert_eq "release_mode: no identity is local" "local" "$(STUB_SECURITY_OUT='     0 valid identities found' STUB_XCRUN_EXIT=0 release_mode)"
+assert_eq "release_mode: identity but failing notary is local" "local" "$(STUB_SECURITY_OUT="$ID" STUB_XCRUN_EXIT=1 release_mode)"
+assert_eq "release_mode: identity and notary is release" "release" "$(STUB_SECURITY_OUT="$ID" STUB_XCRUN_EXIT=0 release_mode)"
+assert_eq "release_mode: --local forces local" "local" "$(STUB_SECURITY_OUT="$ID" STUB_XCRUN_EXIT=0 release_mode --local)"
+
+echo
+echo "$PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

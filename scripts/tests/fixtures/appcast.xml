@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>LastByte</title>
+    <link>https://lastbyte.app/appcast.xml</link>
+    <language>en</language>
+    <item>
+      <title>Version 0.0.2</title>
+      <pubDate>Tue, 02 Dec 2026 10:00:00 +0000</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>0.0.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description xml:lang="pl"><![CDATA[<p>Druga wersja.</p>]]></description>
+      <description xml:lang="en"><![CDATA[<p>Second release.</p>]]></description>
+      <enclosure url="https://example.invalid/LastByte-0.0.2.zip" length="2000" type="application/octet-stream" sparkle:edSignature="c2ln2"/>
+    </item>
+    <item>
+      <title>Version 0.0.1</title>
+      <pubDate>Mon, 01 Dec 2026 10:00:00 +0000</pubDate>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>0.0.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description xml:lang="pl"><![CDATA[<p>Pierwsza wersja.</p>]]></description>
+      <description xml:lang="en"><![CDATA[<p>First release.</p>]]></description>
+      <enclosure url="https://example.invalid/LastByte-0.0.1.zip" length="1000" type="application/octet-stream" sparkle:edSignature="c2ln1"/>
+    </item>
+  </channel>
+</rss>
