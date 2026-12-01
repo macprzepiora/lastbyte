@@ -1,5 +1,7 @@
 # 002: iCloud download observability
 
+> Written on 2026-11-19, before LastByte became free and open source (2026-11-21). The kill rules, the Pro tier and the dated gates it mentions no longer apply. The technical findings stand.
+
 | | |
 |---|---|
 | Status | done |
