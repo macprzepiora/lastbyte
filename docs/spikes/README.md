@@ -4,7 +4,7 @@ A **spike** is a timeboxed, throwaway experiment that answers one question a dec
 
 ## Rules
 
-- **One question per spike**, tied to a named decision in the project's decision record.
+- **One question per spike**, tied to a named product decision.
 - **Set the timebox up front** (1 day by default). When it runs out, stop and record what you know, whatever the state.
 - **Layout:** code goes in `spikes/NNN-slug/`, and the write-up in `docs/spikes/NNN-slug.md`, with the same number and slug.
 - **Define the result before running.** The "How results change the plan" table is filled in *before* the run. The verdict then picks one of its rows.
@@ -21,7 +21,7 @@ A **spike** is a timeboxed, throwaway experiment that answers one question a dec
 | Timebox | |
 | Dates | started …, finished … |
 | Code | `spikes/NNN-slug/` |
-| Feeds | the decision record → section |
+| Feeds | the decision it informs |
 
 ## Question
 

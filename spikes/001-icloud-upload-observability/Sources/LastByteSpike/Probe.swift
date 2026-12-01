@@ -5,7 +5,7 @@ import IOKit.ps
 import IOKit.pwr_mgt
 
 /// Runs every probe from the spike plan and logs what it sees.
-/// Questions it answers (the project's decision record):
+/// Questions it answers:
 ///  1. Do iCloud uploads publish NSProgress with byte counts we can subscribe to?
 ///     (subscribed on the test folder AND its parent, to confirm one-level semantics)
 ///  2. Can we read upload state (isUploaded / isUploading / error / size) for arbitrary files?

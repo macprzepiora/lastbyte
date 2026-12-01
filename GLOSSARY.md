@@ -52,7 +52,7 @@ Define terms by what the user is waiting for, never by the API that reports it. 
 | Install (the app) | Zainstalować (aplikację) |
 | Release / the first release | Wydanie / pierwsze wydanie |
 
-Polish copy uses 24-hour time, decimal commas (`38,2 GB`), Polish quotation marks („…”) and prices in zł with VAT included. Avoid gendered past-tense forms when addressing the reader.
+Polish copy uses 24-hour time, decimal commas (`38,2 GB`), Polish quotation marks („…”). Avoid gendered past-tense forms when addressing the reader.
 
 ## Product
 

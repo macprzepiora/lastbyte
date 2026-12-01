@@ -1,5 +1,5 @@
 // swift-tools-version: 6.0
-// Throwaway spike (see the project's decision record, "Spike plan"). Not production code.
+// Throwaway spike (docs/spikes/001-icloud-upload-observability.md). Not production code.
 import PackageDescription
 
 let package = Package(

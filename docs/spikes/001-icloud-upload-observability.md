@@ -1,6 +1,6 @@
 # 001: iCloud upload observability
 
-> Written on 2026-11-19, before LastByte became free and open source (2026-11-21). The kill rules, the Pro tier and the dated gates it mentions no longer apply. The technical findings stand.
+> Written on 2026-11-19, before LastByte became free and open source (2026-11-21). Business planning details were removed when it moved to this repo. The technical findings are unchanged.
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@
 | Timebox | 8 h |
 | Dates | started 2026-11-19, finished 2026-11-19 |
 | Code | `spikes/001-icloud-upload-observability/` |
-| Feeds | the project's decision record → kill rule K4, the v1 ETA design, and the Mac App Store as a v2 option |
+| Feeds | the v1 ETA design, and the Mac App Store as a v2 option |
 
 ## Question
 
@@ -20,7 +20,7 @@ Do iCloud Drive uploads publish per-file byte progress that an app can observe, 
 |---|---|
 | Unsandboxed: byte progress arrives | v1's ETA is built on `Progress` |
 | Unsandboxed: no bytes, but upload state readable | Keep-awake becomes the main feature, with a coarse file-size ETA as secondary |
-| Unsandboxed: upload state unreadable | **K4: kill** |
+| Unsandboxed: upload state unreadable | LastByte can't work as designed |
 | Sandboxed: bytes arrive and access holds for 1 h | The Mac App Store is a real v2 candidate |
 | Sandboxed: anything else | The App Store stays closed |
 
@@ -133,11 +133,11 @@ Same setup as run A: the folder was chosen in the open panel, then Ⓢ was quit 
 
 ## Verdict
 
-- **Unsandboxed: byte progress arrives.** v1's ETA is built on `Progress`. K4 doesn't fire.
+- **Unsandboxed: byte progress arrives.** v1's ETA is built on `Progress`.
 - **Sandboxed: bytes arrive and access holds for 1 h.** The Mac App Store is a real v2 candidate.
   - The hour didn't include sleep and wake, an iCloud sign-out, or App Store signing (this build was ad-hoc). Before committing to an App Store build, rerun run B under those conditions.
 
-What this changes in the v1 design (the project's decision record → v1 scope):
+What this changes in the v1 design:
 
 1. **Bytes remaining** = Σ `fileSize` of pending files − Σ `completedUnitCount` of the live progresses. No attribution is needed, which matters because the published `Progress` has a nil `fileURL`.
 2. **Subscribe to every folder** that has pending files. A subscription only covers that folder's direct children.

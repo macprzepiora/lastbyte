@@ -1,20 +1,20 @@
 # 002: iCloud download observability
 
-> Written on 2026-11-19, before LastByte became free and open source (2026-11-21). The kill rules, the Pro tier and the dated gates it mentions no longer apply. The technical findings stand.
+> Written on 2026-11-19, before LastByte became free and open source (2026-11-21). Business planning details were removed when it moved to this repo. The technical findings are unchanged.
 
 | | |
 |---|---|
 | Status | done |
 | Timebox | 5 h (what's left of the 8 h spike budget after spike 001) |
-| Dates | started 2026-11-19, finished 2026-11-19 (verdict was due 2026-11-24) |
+| Dates | started 2026-11-19, finished 2026-11-19 |
 | Code | `spikes/002-icloud-download-observability/` |
-| Feeds | the project's decision record → Directions (how much of downloads v1 gets), and the landing copy change before K1 opens on 2026-11-25 |
+| Feeds | how much of downloads v1 gets |
 
 ## Question
 
 Can an unsandboxed app see which iCloud Drive files are pending download and how many bytes are left, without triggering downloads itself?
 
-Only unsandboxed: v1 is a direct sale, so the sandbox doesn't matter until v2.
+Only unsandboxed: v1 ships outside the Mac App Store, so the sandbox doesn't matter until v2.
 
 ## How results change the plan
 
@@ -22,11 +22,10 @@ Only unsandboxed: v1 is a direct sale, so the sandbox doesn't matter until v2.
 
 | Result | Meaning |
 |---|---|
-| Download state readable, bytes arrive (per-file `Progress` or a system-wide total), **and** queued files are visible before their bytes move | **Ceiling.** Downloads get the same Pro features as uploads: bytes remaining, ETA, keep-awake and a Done notification. The copy promises "how long" for both directions. About 8 h of v1. |
-| Download state readable, but there's no trustworthy total: no bytes, or queued files only show up once they start | **Floor.** Free shows "Downloading N files". Pro keeps the Mac awake until downloads are done and notifies. There's no download ETA, because one that only counts started files would mislead. The copy promises the state and keep-awake, not "how long". About 4 h of v1. |
-| Download state unreadable: nothing changes while Finder's Download Now runs | Downloads leave v1 and the roadmap (no kill: they're additive). The copy stays upload-only. |
-| A scan with the TN3150 opt-out still downloads a cloud-only file | v1's scanner must skip cloud-only folders and can't count what's inside them. That's a January design change for uploads too, not a kill. The download level still comes from the rows above. |
-| No verdict by 2026-11-24 | The K1 copy stays upload-only for the whole window. Downloads' v1 level is decided at the 2026-12-31 gate. |
+| Download state readable, bytes arrive (per-file `Progress` or a system-wide total), **and** queued files are visible before their bytes move | **Ceiling.** Downloads get the same features as uploads: bytes remaining, ETA, keep-awake and a Done notification. About 8 h of v1. |
+| Download state readable, but there's no trustworthy total: no bytes, or queued files only show up once they start | **Floor.** LastByte shows "Downloading N files", keeps the Mac awake until downloads are done and notifies. There's no download ETA, because one that only counts started files would mislead. About 4 h of v1. |
+| Download state unreadable: nothing changes while Finder's Download Now runs | Downloads leave v1 and the roadmap. They're additive, so uploads are unaffected. |
+| A scan with the TN3150 opt-out still downloads a cloud-only file | v1's scanner must skip cloud-only folders and can't count what's inside them. That's a design change for uploads too. The download level still comes from the rows above. |
 
 ## Procedure
 
@@ -205,7 +204,7 @@ Download Now on `net/run-a/a-1gib.bin`. Times are from the moment its `Progress`
 
 The TN3150 row doesn't fire. With the opt-out, a scan never downloaded a file or a folder, and a read failed instead of downloading.
 
-What this changes in the v1 design (the project's decision record → v1 scope):
+What this changes in the v1 design:
 
 1. **Pending download** = `ubiquitousItemIsDownloading` or `DownloadRequested` is true, and the status isn't `current`. Both flip within about a second of the request, for queued files too. So "downloading" includes "queued", as `isUploading` does for uploads.
 2. **Bytes remaining and ETA for downloads** come from the system-wide `Progress` on `~/Library/Mobile Documents`: `totalUnitCount − completedUnitCount`, with file counts. That's one subscription, with no per-folder subscriptions. The sum of the per-file progresses gives the same number, as a cross-check.
